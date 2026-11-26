@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>D&amp;D 5e エンカウンター難易度 XP予算計算機</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  body { background: #1a1008; color: #e8d9b5; }
+  .parchment { background: linear-gradient(135deg, #2d1e0a, #3d2a0e); border: 1px solid #6b4c1e; }
+  .difficulty-easy   { background: #1a3a1a; border-color: #2a6a2a; color: #66dd66; }
+  .difficulty-medium { background: #2a2a1a; border-color: #6a6a2a; color: #dddd44; }
+  .difficulty-hard   { background: #3a1a1a; border-color: #8a3a1a; color: #ff8844; }
+  .difficulty-deadly { background: #2a0a0a; border-color: #cc2222; color: #ff4444; }
+  .difficulty-trivial{ background: #1a1a2a; border-color: #3a3a6a; color: #8888cc; }
+  .monster-row { background: rgba(255,255,255,0.03); border: 1px solid #4a3a1a; }
+  input, select { background: #1a1008; border: 1px solid #5a3e1a; color: #e8d9b5; outline: none; }
+  input:focus, select:focus { border-color: #c8a84a; }
+  .btn-add { background: #3a2a0a; border: 1px solid #8a6a2a; }
+  .btn-add:hover { background: #4a3a1a; }
+  .btn-remove { color: #cc4444; }
+  .xp-bar { background: #2a1a08; border-radius: 4px; overflow: hidden; height: 10px; }
+  .xp-fill { height: 100%; transition: width 0.3s; }
+  h1 { color: #c8a84a; text-shadow: 0 0 10px rgba(200,168,74,0.3); }
+  h2 { color: #c8a84a; border-bottom: 1px solid #5a4a1a; padding-bottom: 4px; margin-bottom: 12px; }
+</style>
+</head>
+<body class="min-h-screen p-4">
+<div class="max-w-4xl mx-auto">
+  <h1 class="text-3xl font-bold text-center mb-6 py-4" style="font-family:Georgia,serif">
+    ⚔ D&amp;D 5e エンカウンター難易度計算機 ⚔
+  </h1>
+
+  <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+    <!-- Party Section -->
+    <div class="parchment rounded-xl p-5">
+      <h2 class="text-xl font-bold" style="font-family:Georgia,serif">🛡 パーティ設定</h2>
+      <div class="mb-4">
+        <label class="text-sm text-yellow-200 block mb-1">パーティ人数</label>
+        <div class="flex items-center gap-3">
+          <input type="number" id="partySize" value="4" min="1" max="8" class="w-20 px-2 py-1 rounded text-center text-lg font-bold" aria-label="パーティ人数">
+          <span class="text-gray-400 text-sm">人（1〜8）</span>
+        </div>
+      </div>
+      <div class="mb-4">
+        <label class="text-sm text-yellow-200 block mb-1">キャラクターレベル</label>
+        <div class="flex items-center gap-3">
+          <input type="number" id="partyLevel" value="4" min="1" max="20" class="w-20 px-2 py-1 rounded text-center text-lg font-bold" aria-label="キャラクターレベル">
+          <span class="text-gray-400 text-sm">レベル（1〜20）</span>
+        </div>
+      </div>
+
+      <h2 class="text-xl font-bold mt-6" style="font-family:Georgia,serif">📊 XP閾値</h2>
+      <div id="thresholdTable" class="space-y-2 text-sm"></div>
+    </div>
+
+    <!-- Result Section -->
+    <div class="parchment rounded-xl p-5">
+      <h2 class="text-xl font-bold" style="font-family:Georgia,serif">🎯 判定結果</h2>
+      <div id="difficultyDisplay" class="rounded-xl p-4 text-center mb-4 difficulty-trivial border-2">
+        <div class="text-3xl font-bold mb-1" id="difficultyText">—</div>
+        <div class="text-sm opacity-80" id="difficultySubtext">モンスターを追加してください</div>
+      </div>
+
+      <div class="space-y-2 text-sm">
+        <div class="flex justify-between">
+          <span class="text-gray-400">生XP合計:</span>
+          <span id="rawXP" class="font-bold text-yellow-200">0 XP</span>
+        </div>
+        <div class="flex justify-between">
+          <span class="text-gray-400">倍率:</span>
+          <span id="multiplierText" class="font-bold text-yellow-200">×1.0</span>
+        </div>
+        <div class="flex justify-between border-t border-yellow-800 pt-2">
+          <span class="text-yellow-300 font-bold">調整XP:</span>
+          <span id="adjustedXP" class="font-bold text-yellow-100 text-lg">0 XP</span>
+        </div>
+      </div>
+
+      <div class="mt-4">
+        <div class="text-xs text-gray-400 mb-2">XP到達バー</div>
+        <div class="space-y-1 text-xs">
+          <div class="flex items-center gap-2">
+            <span class="w-12 text-green-400">Easy</span>
+            <div class="xp-bar flex-1"><div id="barEasy" class="xp-fill" style="background:#2a8a2a; width:0%"></div></div>
+            <span id="valEasy" class="w-16 text-right text-gray-400"></span>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="w-12 text-yellow-400">Medium</span>
+            <div class="xp-bar flex-1"><div id="barMedium" class="xp-fill" style="background:#8a8a2a; width:0%"></div></div>
+            <span id="valMedium" class="w-16 text-right text-gray-400"></span>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="w-12 text-orange-400">Hard</span>
+            <div class="xp-bar flex-1"><div id="barHard" class="xp-fill" style="background:#cc6622; width:0%"></div></div>
+            <span id="valHard" class="w-16 text-right text-gray-400"></span>
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="w-12 text-red-400">Deadly</span>
+            <div class="xp-bar flex-1"><div id="barDeadly" class="xp-fill" style="background:#cc2222; width:0%"></div></div>
+            <span id="valDeadly" class="w-16 text-right text-gray-400"></span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Monster Section -->
+  <div class="parchment rounded-xl p-5 mb-6">
+    <div class="flex justify-between items-center mb-4">
+      <h2 class="text-xl font-bold mb-0 pb-0 border-0" style="font-family:Georgia,serif">👹 モンスター</h2>
+      <button id="addMonsterBtn" class="btn-add px-4 py-2 rounded text-sm font-bold text-yellow-200" aria-label="モンスターを追加">+ モンスター追加</button>
+    </div>
+    <div id="monsterList" class="space-y-2"></div>
+    <div id="noMonster" class="text-gray-500 text-sm text-center py-4">モンスターが追加されていません</div>
+  </div>
+
+  <!-- CR XP Table -->
+  <div class="parchment rounded-xl p-5">
+    <h2 class="text-xl font-bold" style="font-family:Georgia,serif">📋 CR別XP参照表</h2>
+    <div id="crTable" class="grid grid-cols-5 gap-1 text-xs"></div>
+  </div>
+</div>
+
+<script>
+// XP Thresholds per character level (Easy, Medium, Hard, Deadly)
+const XP_THRESHOLDS = {
+  1:  [25,  50,   75,   100],
+  2:  [50,  100,  150,  200],
+  3:  [75,  150,  225,  400],
+  4:  [125, 250,  375,  500],
+  5:  [250, 500,  750,  1100],
+  6:  [300, 600,  900,  1400],
+  7:  [350, 750,  1100, 1700],
+  8:  [450, 900,  1400, 2100],
+  9:  [550, 1100, 1600, 2400],
+  10: [600, 1200, 1900, 2800],
+  11: [800, 1600, 2400, 3600],
+  12: [1000,2000, 3000, 4500],
+  13: [1100,2200, 3400, 5100],
+  14: [1250,2500, 3800, 5700],
+  15: [1400,2800, 4300, 6400],
+  16: [1600,3200, 4800, 7200],
+  17: [2000,3900, 5900, 8800],
+  18: [2100,4200, 6300, 9500],
+  19: [2400,4900, 7300, 10900],
+  20: [2800,5700, 8500, 12700],
+};
+
+const CR_XP = {
+  '0': 10, '1/8': 25, '1/4': 50, '1/2': 100,
+  '1': 200, '2': 450, '3': 700, '4': 1100,
+  '5': 1800, '6': 2300, '7': 2900, '8': 3900,
+  '9': 5000, '10': 5900,
+  '11': 7200, '12': 8400, '13': 10000, '14': 11500,
+  '15': 13000, '16': 15000, '17': 18000, '18': 20000,
+  '19': 22000, '20': 25000, '21': 33000, '22': 41000,
+  '23': 50000, '24': 62000, '30': 155000,
+};
+
+const CR_LIST = ['0','1/8','1/4','1/2','1','2','3','4','5','6','7','8','9','10'];
+
+// Multipliers: [count, multiplier]
+function getMultiplier(count, partySize) {
+  let m;
+  if (count === 1) m = 1.0;
+  else if (count === 2) m = 1.5;
+  else if (count <= 6) m = 2.0;
+  else if (count <= 10) m = 2.5;
+  else if (count <= 14) m = 3.0;
+  else m = 4.0;
+  if (partySize < 3) m = m < 4.0 ? (m === 1.0 ? 1.5 : m * 1.25) : m;
+  if (partySize >= 6) m = Math.max(0.5, m * 0.75);
+  return m;
+}
+
+let monsters = [];
+let monsterIdCounter = 0;
+
+function formatXP(n) { return n.toLocaleString() + ' XP'; }
+
+function calculate() {
+  const partySize = Math.max(1, Math.min(8, parseInt(document.getElementById('partySize').value) || 4));
+  const level = Math.max(1, Math.min(20, parseInt(document.getElementById('partyLevel').value) || 4));
+
+  const thresholds = XP_THRESHOLDS[level];
+  const partyThresholds = thresholds.map(t => t * partySize);
+
+  // Update threshold table
+  const tbl = document.getElementById('thresholdTable');
+  const labels = ['Easy','Medium','Hard','Deadly'];
+  const colors = ['text-green-400','text-yellow-400','text-orange-400','text-red-400'];
+  tbl.innerHTML = '';
+  partyThresholds.forEach((v, i) => {
+    const row = document.createElement('div');
+    row.className = 'flex justify-between';
+    const lbl = document.createElement('span');
+    lbl.className = colors[i];
+    lbl.textContent = labels[i];
+    const val = document.createElement('span');
+    val.className = 'text-yellow-200 font-bold';
+    val.textContent = formatXP(v);
+    row.appendChild(lbl);
+    row.appendChild(val);
+    tbl.appendChild(row);
+  });
+
+  // Calculate monster XP
+  const rawXP = monsters.reduce((sum, m) => sum + (CR_XP[m.cr] || 0), 0);
+  const count = monsters.length;
+  const multiplier = count > 0 ? getMultiplier(count, partySize) : 1;
+  const adjustedXP = Math.round(rawXP * multiplier);
+
+  document.getElementById('rawXP').textContent = formatXP(rawXP);
+  document.getElementById('multiplierText').textContent = '×' + multiplier.toFixed(1);
+  document.getElementById('adjustedXP').textContent = formatXP(adjustedXP);
+
+  // Difficulty
+  let diff = 'Trivial';
+  let diffClass = 'difficulty-trivial';
+  let diffSub = 'モンスターなし/非常に簡単';
+  if (count > 0) {
+    if (adjustedXP >= partyThresholds[3]) { diff = '💀 Deadly'; diffClass = 'difficulty-deadly'; diffSub = 'キャラクターが死ぬ可能性大'; }
+    else if (adjustedXP >= partyThresholds[2]) { diff = '🔥 Hard'; diffClass = 'difficulty-hard'; diffSub = 'リソースが大幅に消耗する'; }
+    else if (adjustedXP >= partyThresholds[1]) { diff = '⚔ Medium'; diffClass = 'difficulty-medium'; diffSub = '通常の戦闘難易度'; }
+    else if (adjustedXP >= partyThresholds[0]) { diff = '✅ Easy'; diffClass = 'difficulty-easy'; diffSub = 'ほぼ確実に勝利できる'; }
+    else { diff = '😴 Trivial'; diffClass = 'difficulty-trivial'; diffSub = 'Non-challenge'; }
+  }
+
+  const dispEl = document.getElementById('difficultyDisplay');
+  dispEl.className = 'rounded-xl p-4 text-center mb-4 border-2 ' + diffClass;
+  document.getElementById('difficultyText').textContent = diff;
+  document.getElementById('difficultySubtext').textContent = diffSub;
+
+  // Bars
+  const maxVal = partyThresholds[3] * 1.5;
+  ['Easy','Medium','Hard','Deadly'].forEach((d, i) => {
+    const pct = Math.min(100, (partyThresholds[i] / maxVal) * 100);
+    const adjPct = Math.min(100, (adjustedXP / maxVal) * 100);
+    document.getElementById('val' + d).textContent = formatXP(partyThresholds[i]);
+    const barColors = ['#2a8a2a','#8a8a2a','#cc6622','#cc2222'];
+    const bar = document.getElementById('bar' + d);
+    bar.style.width = adjPct + '%';
+  });
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function renderMonsters() {
+  const list = document.getElementById('monsterList');
+  const noEl = document.getElementById('noMonster');
+  list.innerHTML = '';
+  if (monsters.length === 0) { noEl.style.display = ''; return; }
+  noEl.style.display = 'none';
+  monsters.forEach(m => {
+    const div = document.createElement('div');
+    div.className = 'monster-row rounded-lg p-3 flex flex-wrap gap-2 items-center';
+    div.dataset.id = m.id;
+
+    const nameInput = document.createElement('input');
+    nameInput.type = 'text';
+    nameInput.className = 'flex-1 min-w-24 px-2 py-1 rounded text-sm';
+    nameInput.placeholder = 'モンスター名';
+    nameInput.value = m.name;
+    nameInput.setAttribute('aria-label', 'モンスター名');
+    nameInput.addEventListener('input', e => {
+      m.name = e.target.value;
+    });
+
+    const crSelect = document.createElement('select');
+    crSelect.className = 'px-2 py-1 rounded text-sm';
+    crSelect.setAttribute('aria-label', 'CR値');
+    CR_LIST.forEach(cr => {
+      const opt = document.createElement('option');
+      opt.value = cr;
+      opt.textContent = 'CR ' + cr;
+      if (cr === m.cr) opt.selected = true;
+      crSelect.appendChild(opt);
+    });
+    crSelect.addEventListener('change', e => {
+      m.cr = e.target.value;
+      xpSpan.textContent = formatXP(CR_XP[m.cr] || 0);
+      calculate();
+    });
+
+    const xpSpan = document.createElement('span');
+    xpSpan.className = 'text-yellow-300 text-sm w-20 text-right';
+    xpSpan.textContent = formatXP(CR_XP[m.cr] || 0);
+
+    const removeBtn = document.createElement('button');
+    removeBtn.className = 'btn-remove font-bold text-lg px-2';
+    removeBtn.textContent = '×';
+    removeBtn.setAttribute('aria-label', 'モンスターを削除');
+    removeBtn.addEventListener('click', () => {
+      monsters = monsters.filter(x => x.id !== m.id);
+      renderMonsters();
+      calculate();
+    });
+
+    div.appendChild(nameInput);
+    div.appendChild(crSelect);
+    div.appendChild(xpSpan);
+    div.appendChild(removeBtn);
+    list.appendChild(div);
+  });
+}
+
+document.getElementById('addMonsterBtn').addEventListener('click', () => {
+  if (monsters.length >= 8) return;
+  monsters.push({ id: ++monsterIdCounter, name: '', cr: '1' });
+  renderMonsters();
+  calculate();
+});
+
+document.getElementById('partySize').addEventListener('input', calculate);
+document.getElementById('partyLevel').addEventListener('input', calculate);
+
+// CR Table
+function renderCRTable() {
+  const tbl = document.getElementById('crTable');
+  const header = ['CR','XP','CR','XP','CR','XP'].slice(0,5);
+  const entries = Object.entries(CR_XP).slice(0,15);
+  const headerRow = document.createElement('div');
+  headerRow.className = 'contents';
+  ['CR','XP','CR','XP','CR','XP'].forEach((h,i) => {
+    if (i >= 5) return;
+    const cell = document.createElement('div');
+    cell.className = 'text-yellow-500 font-bold border-b border-yellow-800 pb-1 mb-1';
+    cell.textContent = h;
+    tbl.appendChild(cell);
+  });
+  for (let row = 0; row < 3; row++) {
+    for (let col = 0; col < 5; col++) {
+      const idx = row * 5 + col;
+      const e = Object.entries(CR_XP)[idx];
+      const cell = document.createElement('div');
+      cell.className = 'py-0.5';
+      if (e) {
+        const isEven = idx % 2 === 0;
+        cell.textContent = isEven ? 'CR ' + e[0] : e[1].toLocaleString();
+        cell.className += isEven ? ' text-orange-300' : ' text-yellow-200';
+      }
+      tbl.appendChild(cell);
+    }
+  }
+}
+
+renderCRTable();
+calculate();
+</script>
+</body>
+</html>
